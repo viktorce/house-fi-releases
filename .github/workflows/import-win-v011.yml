@@ -1,0 +1,32 @@
+name: Import Windows v0.1.1
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      WIN_SHA: 6048469c4a5601db465c9f6f28753e0462339e1fee529137013f0cf40bf032e7
+      WIN_BYTES: "1614593003"
+      TAG: v0.1.1
+    steps:
+      - name: Download, verify SHA-256, and upload house-fi-windows.zip to draft v0.1.1
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 5 --retry-all-errors -o house-fi-windows.zip https://house-fi.tech/download/_stage-win-v0.1.1.zip
+          printf '%s  %s\n' "$WIN_SHA" house-fi-windows.zip | sha256sum -c -
+          [ "$(stat -c %s house-fi-windows.zip)" = "$WIN_BYTES" ]
+
+          if gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "$TAG" house-fi-windows.zip --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "$TAG" house-fi-windows.zip \
+              --repo "${GITHUB_REPOSITORY}" \
+              --draft \
+              --title "House Fi ${TAG}" \
+              --notes "House Fi ${TAG} Shipping desktop downloads (upload in progress)."
+          fi
