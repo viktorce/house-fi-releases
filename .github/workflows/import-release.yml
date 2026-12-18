@@ -1,0 +1,51 @@
+name: Import Release Assets
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MAC_SHA: f1c26e45512464b5c0a0caf596d2540f3a028eaad2ec1f461fef9b526e5d769f
+      MAC_BYTES: "1604065449"
+      WIN_SHA: 3f78a063d5f1cb1323143d53c2219689af8309a9e7a3a3322a53e0acd9cc9fad
+      WIN_BYTES: "1520426073"
+      TAG: v0.1.0
+    steps:
+      - name: Download, verify SHA-256, and upload desktop zips to GitHub Releases
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 5 --retry-all-errors -o house-fi-mac.zip https://house-fi.tech/download/house-fi-mac.zip
+          curl -fLsS --retry 5 --retry-all-errors -o house-fi-windows.zip https://house-fi.tech/download/house-fi-windows.zip
+
+          printf '%s  %s\n%s  %s\n' \
+            "$MAC_SHA" house-fi-mac.zip \
+            "$WIN_SHA" house-fi-windows.zip | sha256sum -c -
+
+          [ "$(stat -c %s house-fi-mac.zip)" = "$MAC_BYTES" ]
+          [ "$(stat -c %s house-fi-windows.zip)" = "$WIN_BYTES" ]
+
+          echo "=== Mac Info.plist version ==="
+          unzip -p house-fi-mac.zip '*/Info.plist' 2>/dev/null | grep -A 1 -E 'CFBundleShortVersionString|CFBundleVersion' | head -n 10 || true
+
+          NOTES=$(cat <<'NOTE_EOF'
+          House Fi desktop downloads for macOS (Apple Silicon, macOS 14+) and Windows (x64).
+
+          ### SHA-256 Checksums
+          - `house-fi-mac.zip`: `f1c26e45512464b5c0a0caf596d2540f3a028eaad2ec1f461fef9b526e5d769f`
+          - `house-fi-windows.zip`: `3f78a063d5f1cb1323143d53c2219689af8309a9e7a3a3322a53e0acd9cc9fad`
+          NOTE_EOF
+          )
+
+          if gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "$TAG" house-fi-mac.zip house-fi-windows.zip --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "$TAG" house-fi-mac.zip house-fi-windows.zip \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "House Fi ${TAG}" \
+              --notes "$NOTES"
+          fi
