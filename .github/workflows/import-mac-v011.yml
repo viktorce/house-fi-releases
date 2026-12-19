@@ -1,0 +1,38 @@
+name: Import Mac v0.1.1
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MAC_SHA: 33773d46fe527e71e61e3dfb2750f8397d3084a17935298dc4cffd40e6e9eb52
+      MAC_BYTES: "1560425582"
+      TAG: v0.1.1
+    steps:
+      - name: Download, verify SHA-256, upload house-fi-mac.zip, and publish v0.1.1
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 5 --retry-all-errors -o house-fi-mac.zip https://house-fi.tech/download/_stage-mac-v0.1.1.zip
+          printf '%s  %s\n' "$MAC_SHA" house-fi-mac.zip | sha256sum -c -
+          [ "$(stat -c %s house-fi-mac.zip)" = "$MAC_BYTES" ]
+
+          gh release upload "$TAG" house-fi-mac.zip --repo "${GITHUB_REPOSITORY}" --clobber
+
+          NOTES=$(cat <<'NOTE_EOF'
+          House Fi `v0.1.1` Shipping desktop downloads for macOS (Apple Silicon, macOS 14+) and Windows (x64).
+
+          Includes Garden House, Alentejo, and Spiral House, along with the security/hardening updates from `v0.1.1`.
+
+          ### SHA-256 Checksums
+          - `house-fi-mac.zip`: `33773d46fe527e71e61e3dfb2750f8397d3084a17935298dc4cffd40e6e9eb52`
+          - `house-fi-windows.zip`: `6048469c4a5601db465c9f6f28753e0462339e1fee529137013f0cf40bf032e7`
+          NOTE_EOF
+          )
+
+          gh release edit "$TAG" --repo "${GITHUB_REPOSITORY}" \
+            --draft=false --latest --title "House Fi ${TAG}" --notes "$NOTES"
